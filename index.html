@@ -1,263 +1,124 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8">
-<title>새지 비둘기 리그</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<style>
-  html, body { margin: 0; height: 100%; background: #f3efe6; font: 14px/1.4 -apple-system, "Apple SD Gothic Neo", sans-serif; color: #2b2b33; overflow: hidden; }
-  body.obs { background: transparent; }
-  body.chroma { background: #00ff00; }
-  #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-  canvas { height: min(100vh, 100vw); width: min(100vh, 100vw); }
-  #ui { position: absolute; left: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 6px; max-width: 360px; background: #ffffffd9; border: 2px solid #2b2b33; border-radius: 12px; padding: 10px; }
-  body.obs #ui { display: none; }
-  button, select { font: inherit; border: 2px solid #2b2b33; background: #fff; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
-  button.on { background: #8f8aa3; color: #fff; }
-  #meter { flex-basis: 100%; height: 8px; border: 2px solid #2b2b33; border-radius: 6px; overflow: hidden; }
-  #meter i { display: block; height: 100%; width: 0; background: #e2606a; }
-  a.btn { font: inherit; border: 2px solid #2b2b33; background: #ffe9a8; border-radius: 8px; padding: 4px 10px; color: inherit; text-decoration: none; }
-  #guide { flex-basis: 100%; font-size: 12px; } #guide summary { cursor: pointer; font-weight: 700; } #guide ol { margin: 6px 0; padding-left: 18px; } #guide p { margin: 4px 0; color: #555; }
-  #hint { flex-basis: 100%; font-size: 12px; color: #555; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>새지 비둘기 버튜버 키트</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans KR", sans-serif; background: #f7f5fb; color: #2b2833; line-height: 1.7; }
+    a { color: inherit; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
+    header { padding: 56px 0 28px; text-align: center; }
+    .tag { display: inline-block; font-size: 13px; font-weight: 700; color: #6f5fa0; background: #e9e3f6; padding: 4px 14px; border-radius: 999px; margin-bottom: 14px; }
+    h1 { font-size: clamp(26px, 5vw, 42px); line-height: 1.3; letter-spacing: -0.5px; }
+    h1 em { font-style: normal; color: #7b68b5; }
+    .lead { margin-top: 14px; color: #5a5566; font-size: 16px; }
+    .cta { margin-top: 26px; display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+    .btn { display: inline-block; padding: 13px 24px; border-radius: 12px; font-weight: 800; font-size: 15px; text-decoration: none; border: 2px solid #7b68b5; }
+    .btn.main { background: #7b68b5; color: #fff; box-shadow: 0 8px 20px rgba(110, 90, 170, .28); }
+    .btn.sub { background: #fff; color: #7b68b5; }
+    .demo { margin: 26px 0 8px; border-radius: 18px; overflow: hidden; border: 1px solid #ddd5ee; box-shadow: 0 18px 44px rgba(70, 50, 120, .12); background: #12141a; }
+    .demo iframe { width: 100%; height: 760px; border: 0; display: block; }
+    .note { font-size: 13px; color: #857f92; text-align: center; }
+    section { padding: 40px 0 8px; }
+    h2 { font-size: 24px; margin-bottom: 16px; }
+    h2 span { color: #7b68b5; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    .card { background: #fff; border: 1px solid #e2dcef; border-radius: 14px; padding: 16px 18px; }
+    .card b { display: block; margin-bottom: 4px; font-size: 15.5px; }
+    .card p { font-size: 14px; color: #5a5566; }
+    ol.steps { counter-reset: s; list-style: none; display: grid; gap: 12px; }
+    ol.steps li { counter-increment: s; background: #fff; border: 1px solid #e2dcef; border-radius: 14px; padding: 14px 18px 14px 58px; position: relative; font-size: 15px; }
+    ol.steps li::before { content: counter(s); position: absolute; left: 16px; top: 13px; width: 30px; height: 30px; border-radius: 50%; background: #7b68b5; color: #fff; font-weight: 800; display: grid; place-items: center; }
+    code, kbd { background: #ece7f5; border-radius: 6px; padding: 1px 7px; font-size: 13.5px; font-family: ui-monospace, Menlo, Consolas, monospace; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid #e2dcef; border-radius: 14px; overflow: hidden; font-size: 14.5px; }
+    th, td { text-align: left; padding: 10px 16px; border-bottom: 1px solid #eee9f6; vertical-align: top; }
+    th { width: 190px; color: #7b68b5; white-space: nowrap; }
+    tr:last-child th, tr:last-child td { border-bottom: 0; }
+    pre { background: #2b2833; color: #efeaff; border-radius: 14px; padding: 16px 18px; font-size: 13.5px; overflow-x: auto; line-height: 1.6; }
+    footer { padding: 46px 0 60px; text-align: center; color: #857f92; font-size: 13.5px; }
+    @media (max-width: 720px) { .demo iframe { height: 1180px; } th { width: 120px; white-space: normal; } }
+  </style>
 </head>
 <body>
-<div id="stage"><canvas id="cv" width="1024" height="1024"></canvas></div>
-<div id="ui">
-  <button id="bMic">🎤 마이크</button>
-  <select id="selMic" title="마이크 장치"></select>
-  <button id="bHappy">^^ 웃음</button>
-  <button id="bWave">날개 흔들기</button>
-  <button id="bHop">폴짝</button>
-  <select id="selBg"><option value="">배경: 기본</option><option value="chroma">크로마 그린</option><option value="obs">투명 (OBS)</option></select>
-  <div id="meter"><i></i></div>
-  <a href="./saeji_pigeon_kit.zip" download id="dlBtn" class="btn">⬇ 키트 받기 (ZIP)</a>
-  <details id="guide"><summary>OBS에서 쓰는 법</summary>
-    <ol>
-      <li>ZIP을 풀고 폴더째 원하는 곳에 둔다.</li>
-      <li>OBS: 소스 추가 → 브라우저 → <b>로컬 파일</b> 체크 → 폴더의 <b>obs.html</b> 선택. 너비 1024, 높이 1024.</li>
-      <li>배경은 투명, 조작창은 숨김, 마이크는 자동으로 켜진다.</li>
-      <li>소스 우클릭 → <b>상호작용</b> 창에서 키(2 웃음, W 날개, Space 폴짝)를 쓴다.</li>
-    </ol>
-    <p>입이 안 움직이면 OBS 브라우저 소스가 마이크 권한을 못 받은 것이다. 그때는 index.html을 크롬에서 열어 배경을 크로마 그린으로 두고 OBS <b>창 캡처</b> + 크로마 키로 잡는다.</p>
-  </details>
-  <div id="hint">마우스 = 시선·고개 / 1 기본 · 2 웃음 · W 날개 · Space 폴짝 · H UI 숨김<br>OBS 주소로 쓸 때: 뒤에 <b>?obs=1&amp;mic=1</b></div>
-</div>
-<script src="rig/rig.js"></script>
-<script>
-"use strict";
-const R = window.RIG, cv = document.getElementById("cv"), ctx = cv.getContext("2d");
-const q = new URLSearchParams(location.search);
-const NAMES = ["legs","wing_back","body","wing_front","tuft","head","blush","eyes_white","eye_fill","eye_line","pupils","eyes_closed","eyes_happy","beak","mouth_closed","mouth_half","mouth_open"];
-const IMG = {};
-const sheet = () => { const c = document.createElement("canvas"); c.width = c.height = 1024; return c; };
-const headCv = sheet(), hctx = headCv.getContext("2d"), eyeCv = sheet(), ectx = eyeCv.getContext("2d"), pupCv = sheet(), pctx = pupCv.getContext("2d");
+  <div class="wrap">
+    <header>
+      <div class="tag">🕊 새지 채널 팬메이드</div>
+      <h1><em>새지</em> 비둘기 버튜버 키트</h1>
+      <p class="lead">마이크를 켜면 부리 밑 입이 움직이고, 웹캠을 켜면 고개와 눈이 따라 움직이는 2D 비둘기입니다. 설치 없이 압축을 풀어 OBS에 넣으면 됩니다.</p>
+      <div class="cta">
+        <a class="btn main" href="./saeji_pigeon_kit.zip" download>통째로 다운로드 (ZIP)</a>
+        <a class="btn sub" href="./live.html" target="_blank">전체 화면으로 만져보기</a>
+      </div>
+    </header>
 
-// ---- pivots (canvas px, from the drawn parts) ----
-const NECK = { x: 510, y: 585 };                       // head rolls about here
-const FEET = { x: 512, y: 846 };                       // body squashes about here
-const WING_F = { x: R.wing_front.x + 34, y: R.wing_front.y + 62 };                    // shoulder end (image-left) of the pointing wing
-const WING_B = { x: R.wing_back.x + 30, y: R.wing_back.y + 22 };                       // top of the hanging wing
-const TUFT = { x: R.tuft.x + R.tuft.w * 0.5, y: R.tuft.y + R.tuft.h - 14 };            // crest root, hidden behind the head
+    <div class="demo"><iframe src="./live.html" title="새지 비둘기 데모" allow="microphone; camera"></iframe></div>
+    <p class="note">↑ 바로 만져볼 수 있습니다. 마우스를 올리면 고개가 따라오고, 클릭하면 날개를 흔듭니다. 오른쪽 패널에서 스타일과 계절 옷을 바꿉니다.</p>
 
-// ---- state ----
-const S = { tYaw: 0, tPitch: 0, tRoll: 0, mouth: 0, level: 0, happy: false, wave: 0, gazeX: 0, gazeY: 0, hopT: -1, blinkT: -1, nextBlink: 1.5, lastMouse: -99, micOn: false };
-window.S = S;
-class Spring { constructor(k, d) { this.k = k; this.d = d; this.pos = 0; this.vel = 0; }
-  step(target, dt) { const a = (target - this.pos) * this.k - this.vel * this.d; this.vel += a * dt; this.pos += this.vel * dt; return this.pos; } }
-const sp = { yaw: new Spring(90, 14), pitch: new Spring(90, 14), roll: new Spring(70, 11), tuft: new Spring(60, 5), wingF: new Spring(120, 9), wingB: new Spring(80, 7), squash: new Spring(160, 10) };
-window.sp = sp;
+    <section>
+      <h2>이 키트에 <span>들어 있는 것</span></h2>
+      <div class="grid">
+        <div class="card"><b>스타일 4종</b><p>기본(프로필의 회색 비둘기) · 흰둥이(방송 대기 화면의 흰 버전) · 참새 · 까마귀. 깃털색과 눈동자색도 따로 바꿀 수 있습니다.</p></div>
+        <div class="card"><b>계절 옷 4벌</b><p>봄 케이프 · 여름 세일러 · 가을 니트 조끼 · 겨울 목도리. 계절 배경과 꽃잎·낙엽·눈도 같이 바뀝니다. 맨몸으로도 됩니다.</p></div>
+        <div class="card"><b>웹캠 추적</b><p>고개 돌리기·끄덕이기·기울이기, 눈 깜빡임, 눈동자, 입 벌림을 따라갑니다. 캠이 없으면 마우스로 움직이거나 혼자 두리번거립니다.</p></div>
+        <div class="card"><b>마이크 립싱크</b><p>목소리 크기와 모음에 맞춰 입이 3단계로 열리고 넓어집니다. 캠이 켜져 있으면 실제 입술을 우선합니다.</p></div>
+        <div class="card"><b>표정 8종 + 소품</b><p>윙크·화남·웃음·눈물·하트·멘붕·졸음. 고양이귀·안경·리본·마이크·책상. 날개 흔들기와 폴짝도 있습니다.</p></div>
+        <div class="card"><b>PSD 포함</b><p>스타일별 PSD 4개와 파츠 PNG가 전부 들어 있습니다. 고쳐 그리고 싶으면 그대로 쓰면 됩니다.</p></div>
+      </div>
+    </section>
 
-function put(c, name, dx = 0, dy = 0) { const m = R[name]; c.drawImage(IMG[name], m.x + dx, m.y + dy); }
-function putRot(c, name, piv, ang, dx = 0, dy = 0) {
-  c.save(); c.translate(piv.x + dx, piv.y + dy); c.rotate(ang); c.translate(-piv.x, -piv.y); put(c, name); c.restore();
-}
+    <section>
+      <h2>사용법, <span>5분이면 됩니다</span></h2>
+      <ol class="steps">
+        <li>위의 <b>통째로 다운로드</b>를 눌러 <code>saeji_pigeon_kit.zip</code>을 받고 압축을 풉니다.</li>
+        <li>OBS에서 <b>소스 추가 → 브라우저</b>를 고르고, <b>로컬 파일</b>에 체크한 뒤 압축 푼 폴더의 <code>index.html</code>을 고릅니다. 너비 <code>1024</code>, 높이 <code>1024</code>.</li>
+        <li>소스를 <b>우클릭 → 상호작용</b>으로 열어서 스타일·계절·배경(투명)을 고릅니다. 고른 값은 자동 저장되어 다음에 켜도 그대로입니다.</li>
+        <li>같은 창에서 <b>마이크</b>와 <b>웹캠 추적</b> 버튼을 누릅니다. 캠을 켠 직후 1초는 정면을 봐 주세요(그 자세를 정면으로 기억합니다).</li>
+        <li>마지막으로 <b>OBS 방송용 UI 숨기기</b>(<kbd>H</kbd>)를 누르면 캐릭터만 남습니다.</li>
+      </ol>
+      <p class="note" style="margin-top:12px">빠른 길: <code>index.html</code> 대신 <code>obs.html</code>을 고르면 투명 배경 + 조작창 숨김 + 마이크 켜짐으로 바로 열립니다.<br>OBS 브라우저 소스에서 캠·마이크 권한이 안 잡히면 <code>index.html</code>을 크롬에서 열어 크로마키 배경으로 두고 OBS <b>창 캡처</b>로 잡아도 됩니다.</p>
+    </section>
 
-// ---- head = a ball. Flat features ride on its surface: a turn slides the whole face toward that side, the eye nearing the
-//      edge gets narrower, and both pupils look the same way. Fitted to drawn turned views (src/coach). ----
-const BALL = { cx: 506, cy: 430, R: 222, yawMax: 0.40, upMax: 0.20, downMax: 0.13 };
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-function onBall(x, y, th, ph, depth = 1) {
-  const u = clamp((x - BALL.cx) / BALL.R, -0.98, 0.98), v = clamp((y - BALL.cy) / BALL.R, -0.98, 0.98);
-  const a = Math.asin(u), b = Math.asin(v);
-  return { x: BALL.cx + BALL.R * depth * Math.sin(a + th) - (depth - 1) * BALL.R * u, y: BALL.cy + BALL.R * depth * Math.sin(b + ph) - (depth - 1) * BALL.R * v,
-           sx: clamp(Math.cos(a + th) / Math.cos(a), 0.45, 1.06), sy: clamp(Math.cos(b + ph) / Math.cos(b), 0.6, 1.04) };
-}
-// draw the part of a sheet/image inside box [x0,x1]x[y0,y1] as one feature centred at (cx,cy), moved over the ball
-function feature(src, srcIsLayer, box, cx, cy, th, ph, depth, extraSy = 1, maxBottom = 1e9) {
-  const p = onBall(cx, cy, th, ph, depth);
-  let py = p.y; const bottom = py + (box.y1 - cy) * p.sy * extraSy; if (bottom > maxBottom) py -= bottom - maxBottom;
-  hctx.save(); hctx.translate(p.x, py); hctx.scale(p.sx, p.sy * extraSy); hctx.translate(-cx, -cy);
-  hctx.beginPath(); hctx.rect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0); hctx.clip();
-  if (srcIsLayer) put(hctx, src); else hctx.drawImage(src, 0, 0);
-  hctx.restore();
-}
-function drawEyes(th, ph, gx, gy, blink, happy) {
-  for (const side of ["L", "R"]) {
-    const e = R["eye" + side], sgn = side === "L" ? 1 : -1;
-    const x0 = side === "L" ? R.eyes_white.x - 8 : 512, x1 = side === "L" ? 512 : R.eyes_white.x + R.eyes_white.w + 18;
-    const y0 = R.eyes_white.y - 10, y1 = R.eyes_white.y + R.eyes_white.h + 10;
-    ectx.clearRect(x0, y0, x1 - x0, y1 - y0);
-    ectx.save(); ectx.beginPath(); ectx.rect(x0, y0, x1 - x0, y1 - y0); ectx.clip();
-    let sy = 1;
-    if (happy || blink > 0.75) put(ectx, happy ? "eyes_happy" : "eyes_closed");
-    else {
-      // pupil clipped to the white of the eyeball; both pupils get the SAME gaze offset
-      pctx.clearRect(x0, y0, x1 - x0, y1 - y0);
-      pctx.save(); pctx.beginPath(); pctx.rect(x0, y0, x1 - x0, y1 - y0); pctx.clip();
-      put(pctx, "eye_fill");
-      pctx.globalCompositeOperation = "source-atop";
-      pctx.translate(e.pcx - sgn * PUP.out + gx, e.pcy + gy); pctx.scale(PUP.scale, PUP.scale); pctx.translate(-e.pcx, -e.pcy);
-      put(pctx, "pupils");
-      pctx.restore();
-      put(ectx, "eyes_white");
-      ectx.drawImage(pupCv, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
-      put(ectx, "eye_line");
-      sy = 1 - 0.8 * blink;
-    }
-    ectx.restore();
-    feature(eyeCv, false, { x0, y0, x1, y1 }, e.cx, e.cy, th, ph, 1, sy);
-  }
-}
-const PUP = { scale: 1.0, out: 3 };                    // rest: big pupils, a little less inward than the redraw (between the two channel artworks)
+    <section>
+      <h2>단축키 <span>모음</span></h2>
+      <table>
+        <tr><th><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> / <kbd>0</kbd></th><td>계절 옷: 봄 · 여름 · 가을 · 겨울 / 옷 입히기·벗기기</td></tr>
+        <tr><th><kbd>5</kbd> <kbd>6</kbd> <kbd>7</kbd> <kbd>8</kbd></th><td>스타일: 기본 · 흰둥이 · 참새 · 까마귀</td></tr>
+        <tr><th><kbd>Q</kbd> <kbd>W</kbd> <kbd>E</kbd> <kbd>R</kbd></th><td>윙크(왼쪽) · 윙크(오른쪽) · 화남 · 웃음</td></tr>
+        <tr><th><kbd>T</kbd> <kbd>Y</kbd> <kbd>U</kbd> <kbd>I</kbd></th><td>눈물 · 하트 · 멘붕 · 졸음</td></tr>
+        <tr><th><kbd>A</kbd> / <kbd>Space</kbd></th><td>날개 흔들기 / 폴짝 (캐릭터를 클릭해도 날개를 흔듭니다)</td></tr>
+        <tr><th><kbd>C</kbd> / <kbd>M</kbd></th><td>웹캠 추적 켜기·끄기 / 마이크 켜기·끄기</td></tr>
+        <tr><th><kbd>H</kbd></th><td>조작 패널 숨기기·보이기 (방송용)</td></tr>
+      </table>
+    </section>
 
-let last = performance.now();
-function frame(now) {
-  requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
-  updateMic();
+    <section>
+      <h2>잘 안 될 때 <span>이것부터</span></h2>
+      <table>
+        <tr><th>눈이 자꾸 감긴다</th><td>패널의 <b>눈 감김 감도 (웹캠)</b>를 낮춥니다. 얼굴이 어두우면 더 심해지니 조명을 밝게 합니다.</td></tr>
+        <tr><th>고개가 삐딱하다</th><td>웹캠 버튼을 껐다 켜고 1초간 정면을 봅니다. 그때 자세가 새 기준이 됩니다.</td></tr>
+        <tr><th>입이 안 움직인다</th><td>마이크 장치를 목록에서 다시 고르고, 게이지가 움직이는지 봅니다. 안 움직이면 <b>마이크 감도</b>를 올립니다.</td></tr>
+        <tr><th>혼자 두리번거린다</th><td><b>자동 두리번</b>을 끕니다. 마우스나 캠으로 움직이는 동안에는 원래 멈춥니다.</td></tr>
+        <tr><th>배경을 지우고 싶다</th><td>배경을 <b>투명 (OBS)</b>으로 바꿉니다. 크로마키가 필요하면 <b>크로마키</b>(초록)도 있습니다.</td></tr>
+        <tr><th>처음 상태로</th><td>패널 맨 아래 <b>설정 초기화</b>를 누릅니다.</td></tr>
+      </table>
+    </section>
 
-  // idle wander when the mouse has been still
-  if (t - S.lastMouse > 2.5 && !S.pin) {
-    S.tYaw = Math.sin(t * 0.43) * 0.45 + Math.sin(t * 1.1) * 0.15;
-    S.tPitch = Math.sin(t * 0.31 + 1) * 0.25;
-    S.tRoll = Math.sin(t * 0.37 + 2) * 0.35;
-  }
-  const talk = S.mouth;
-  const yaw = sp.yaw.step(S.tYaw, dt), pitch = sp.pitch.step(S.tPitch + talk * 0.12 * Math.sin(t * 13), dt);
-  const roll = sp.roll.step(S.tRoll, dt) * 0.09;                                  // rad
-  const tuft = sp.tuft.step(-sp.yaw.vel * 0.05 - roll * 0.6, dt);
-  const breathe = Math.sin(t * 2.1) * 0.5 + 0.5;
-  const squash = sp.squash.step(talk * 0.035, dt);
+    <section>
+      <h2>ZIP <span>안에 든 것</span></h2>
+      <pre>saeji_pigeon_kit/
+├─ index.html        ← OBS에 넣는 본체 (더블클릭해도 열립니다)
+├─ obs.html          ← OBS 빠른 시작 (투명 배경 · 조작창 숨김 · 마이크 켜짐)
+├─ config.js         ← 시작 스타일·계절·배경 같은 기본값 (메모장으로 수정)
+├─ 가이드.txt         ← 이 페이지의 사용법 요약
+├─ rig/              ← 파츠 PNG (깃털 파츠는 스타일별 폴더) + 위치 정보
+├─ psd/              ← 스타일별 PSD 4개
+└─ reference/        ← 스타일별 완성 그림</pre>
+      <p class="note" style="margin-top:12px">웹캠 추적만 인터넷이 필요합니다(얼굴 인식 모델을 받아옵니다). 나머지는 오프라인에서도 돌아갑니다.</p>
+    </section>
 
-  // hop
-  let hop = 0, land = 0;
-  if (S.pinHop != null) hop = S.pinHop; else if (S.hopT >= 0) { S.hopT += dt; const u = S.hopT / 0.42; if (u >= 1) { S.hopT = -1; sp.squash.vel -= 1.4; } else hop = -70 * 4 * u * (1 - u); }
-
-  // blink
-  let blink = 0;
-  if (S.blinkT < 0 && t > S.nextBlink) S.blinkT = 0;
-  if (S.blinkT >= 0) { S.blinkT += dt; const u = S.blinkT / 0.16; blink = u < 0.5 ? u * 2 : 2 - u * 2; if (u >= 1) { S.blinkT = -1; blink = 0; S.nextBlink = t + 2 + Math.random() * 4; } }
-
-  if (S.pinBlink != null) blink = S.pinBlink;
-  // wing targets
-  const waving = S.wave > 0; if (waving) S.wave -= dt;
-  const wf = sp.wingF.step(waving ? -0.55 + Math.sin(t * 16) * 0.28 : -talk * 0.16 - breathe * 0.02, dt);
-  const wb = sp.wingB.step((waving ? -0.25 : 0) - talk * 0.2 + breathe * 0.02 - Math.max(0, -hop) * 0.01, dt);
-
-  // ---- head sheet (unrotated): fixed ball silhouette, face slides over it ----
-  hctx.clearRect(0, 0, 1024, 1024);
-  const th = yaw * BALL.yawMax, ph = pitch > 0 ? pitch * BALL.downMax : pitch * BALL.upMax;
-  const hx = yaw * 7, hy = pitch * 4;                                             // the whole head shifts a little on the body
-  const top = onBall(TUFT.x, BALL.cy - BALL.R * 0.86, th, ph);                    // crest root near the top of the ball: moves much less than the face
-  putRot(hctx, "tuft", TUFT, tuft, (top.x - TUFT.x) * 0.12, (top.y - (BALL.cy - BALL.R * 0.86)) * 0.4);
-  put(hctx, "head");
-  const bl = R.blush, be = R.beak;
-  feature("blush", true, { x0: bl.x, y0: bl.y, x1: 512, y1: bl.y + bl.h }, bl.x + 28, bl.y + bl.h / 2, th, ph, 1);
-  feature("blush", true, { x0: 512, y0: bl.y, x1: bl.x + bl.w, y1: bl.y + bl.h }, bl.x + bl.w - 40, bl.y + bl.h / 2, th, ph, 1);
-  drawEyes(th, ph, yaw * 10 + S.gazeX, pitch * 5 + S.gazeY, blink, S.happy);
-  const mouth = talk > 0.55 ? "mouth_open" : talk > 0.18 ? "mouth_half" : "mouth_closed";
-  const m = R[mouth], mcx = m.x + m.w / 2, flip = mouth === "mouth_closed" && S.happy;      // the frown line turned over = smile
-  const mbox = { x0: m.x, y0: m.y, x1: m.x + m.w, y1: m.y + m.h };
-  if (flip) feature(mouth, true, mbox, mcx, m.y + m.h / 2, th, ph, 1, -1);
-  else feature(mouth, true, mbox, mcx, m.y, th, ph, 1, mouth === "mouth_open" ? 0.8 : 1, 594);
-  feature("beak", true, { x0: be.x, y0: be.y, x1: be.x + be.w, y1: be.y + be.h }, be.x + be.w / 2, be.y + be.h / 2 - talk * 3, th, ph, 1.16);
-
-  // ---- compose ----
-  ctx.clearRect(0, 0, 1024, 1024);
-  ctx.save();
-  if (q.get("flip") === "1") { ctx.translate(1024, 0); ctx.scale(-1, 1); }
-  put(ctx, "legs", 0, hop * 0.85);
-  ctx.save();
-  ctx.translate(FEET.x + yaw * 2, FEET.y + hop);
-  ctx.rotate(roll * 0.18);
-  ctx.scale(1 + squash + breathe * 0.006, 1 - squash - breathe * 0.006 + Math.max(0, -hop) * 0.0006);
-  ctx.translate(-FEET.x, -FEET.y);
-  putRot(ctx, "wing_back", WING_B, wb);
-  put(ctx, "body");
-  putRot(ctx, "wing_front", WING_F, wf);
-  // head: one drawImage of the sheet, rolled about the neck
-  ctx.translate(NECK.x, NECK.y); ctx.rotate(roll); ctx.translate(-NECK.x, -NECK.y);
-  ctx.drawImage(headCv, hx, hy - breathe * 2);
-  ctx.restore();
-  ctx.restore();
-}
-
-// ---- input ----
-addEventListener("mousemove", (e) => {
-  const r = cv.getBoundingClientRect();
-  const nx = ((e.clientX - r.left) / r.width - 0.5) * 2, ny = ((e.clientY - r.top) / r.height - 0.42) * 2;
-  S.tYaw = Math.max(-1, Math.min(1, nx * (q.get("flip") === "1" ? -1 : 1))); S.tPitch = Math.max(-1, Math.min(1, ny)); S.tRoll = S.tYaw * 0.5;
-  S.lastMouse = performance.now() / 1000;
-});
-const setHappy = (v) => { S.happy = v; document.getElementById("bHappy").classList.toggle("on", v); };
-const wave = () => { S.wave = 1.4; };
-const hopNow = () => { if (S.hopT < 0) S.hopT = 0; };
-addEventListener("keydown", (e) => {
-  if (e.key === "1") setHappy(false); else if (e.key === "2") setHappy(true);
-  else if (e.key === "w" || e.key === "W") wave(); else if (e.key === " ") { hopNow(); e.preventDefault(); }
-  else if (e.key === "h" || e.key === "H") document.body.classList.toggle("obs");
-});
-document.getElementById("bHappy").onclick = () => setHappy(!S.happy);
-document.getElementById("bWave").onclick = wave;
-document.getElementById("bHop").onclick = hopNow;
-const selBg = document.getElementById("selBg");
-selBg.onchange = () => { document.body.classList.remove("chroma", "obs"); if (selBg.value) document.body.classList.add(selBg.value); };
-
-// ---- mic: loudness -> mouth; a loud burst waves the wing ----
-let analyser = null, buf = null, micStream = null, actx = null, loudT = 0;
-async function listMics() {
-  const sel = document.getElementById("selMic"), cur = sel.value;
-  const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
-  sel.innerHTML = devs.map((d, i) => `<option value="${d.deviceId}">${d.label || "마이크 " + (i + 1)}</option>`).join("");
-  if (cur) sel.value = cur;
-}
-async function startMic() {
-  try {
-    stopMic();
-    const id = document.getElementById("selMic").value;
-    micStream = await navigator.mediaDevices.getUserMedia({ audio: id ? { deviceId: { exact: id } } : true });
-    actx = new AudioContext(); analyser = actx.createAnalyser(); analyser.fftSize = 1024; buf = new Float32Array(analyser.fftSize);
-    actx.createMediaStreamSource(micStream).connect(analyser);
-    S.micOn = true; document.getElementById("bMic").classList.add("on"); listMics();
-  } catch (err) { console.warn("mic", err.message); S.micOn = false; document.getElementById("bMic").classList.remove("on"); }
-}
-function stopMic() {
-  if (micStream) micStream.getTracks().forEach((tr) => tr.stop()); if (actx) actx.close();
-  micStream = actx = analyser = null; S.micOn = false; document.getElementById("bMic").classList.remove("on");
-}
-const SENS = parseFloat(q.get("sens") || "9"), GATE = parseFloat(q.get("gate") || "0.012");
-function updateMic() {
-  if (S.pinMouth != null) { S.mouth = S.pinMouth; return; }
-  let lvl = 0;
-  if (analyser) {
-    analyser.getFloatTimeDomainData(buf);
-    let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
-    const rms = Math.sqrt(s / buf.length); lvl = Math.max(0, Math.min(1, (rms - GATE) * SENS));
-  }
-  S.level = lvl;
-  S.mouth += (lvl - S.mouth) * (lvl > S.mouth ? 0.55 : 0.22);                     // fast open, slower close
-  document.querySelector("#meter i").style.width = (S.level * 100).toFixed(0) + "%";
-  if (lvl > 0.85) { loudT += 1; if (loudT > 12 && S.wave <= 0) { wave(); loudT = 0; } } else loudT = Math.max(0, loudT - 1);
-}
-document.getElementById("bMic").onclick = () => (S.micOn ? stopMic() : startMic());
-document.getElementById("selMic").onchange = () => S.micOn && startMic();
-
-// ---- boot ----
-if (q.get("obs") === "1") document.body.classList.add("obs");
-if (q.get("bg") === "chroma") document.body.classList.add("chroma");
-Promise.all(NAMES.map((n) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(); i.onerror = () => no(new Error("layer " + n)); i.src = "rig/" + n + ".png"; IMG[n] = i; })))
-  .then(() => { window.READY = true; requestAnimationFrame(frame); if (q.get("mic") === "1") startMic(); });
-</script>
+    <footer>팬메이드입니다. 캐릭터의 권리는 새지 님에게 있습니다. 🕊</footer>
+  </div>
 </body>
 </html>
