@@ -1,7 +1,7 @@
 // Pose sweep in the Playwright headless shell (no Chrome app). Usage: node test/shots.mjs
 import { spawn } from 'node:child_process';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
-const root = path.resolve(import.meta.dirname, '..'), out = path.join(root, 'test/shots');
+const root = path.resolve(import.meta.dirname, '..'), out = process.env.RIG_OUT || path.join(root, 'test/shots'); fs.mkdirSync(out, { recursive: true });
 const dir = fs.readdirSync(os.homedir() + '/Library/Caches/ms-playwright').filter(d => d.startsWith('chromium_headless_shell-')).sort().pop();
 const bin = `${os.homedir()}/Library/Caches/ms-playwright/${dir}/chrome-headless-shell-mac-arm64/chrome-headless-shell`;
 const prof = fs.mkdtempSync(path.join(os.homedir(), '.hermes/cache/scratch/pigeon-prof-'));
@@ -20,7 +20,7 @@ const send = (method, params = {}) => new Promise(r => { const i = ++id; pending
 const ev = async e => (await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true })).result?.result?.value;
 await send('Runtime.enable'); await send('Log.enable'); await send('Page.enable');
 await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 1024, deviceScaleFactor: 1, mobile: false });
-await send('Page.navigate', { url: `file://${root}/index.html?obs=1&bg=chroma` + (process.argv[2] || '') }); await sleep(1500);
+await send('Page.navigate', { url: process.env.RIG_URL || (`file://${root}/index.html?obs=1&bg=chroma` + (process.argv[2] || '')) }); await sleep(1500);
 console.log('READY', await ev('window.READY===true'));
 if ((process.argv[2] || '').includes('mic=1')) { let mx = 0, mo = 0; for (let i = 0; i < 30; i++) { await sleep(100); mx = Math.max(mx, await ev('S.level')); mo = Math.max(mo, await ev('S.mouth')); } console.log('MIC on', await ev('S.micOn'), 'max level', mx, 'max mouth', mo); }
 const P = { rest: '', yawL: 'S.tYaw=-1', yawR: 'S.tYaw=1', combo: 'S.tYaw=0.8;S.tPitch=1;S.tRoll=1', downTalk: 'S.tPitch=1;S.pinMouth=1;S.tYaw=-1', up: 'S.tPitch=-1;S.tRoll=-1;S.tYaw=-0.6', down: 'S.tPitch=1', halfL: 'S.tYaw=-0.5', halfR: 'S.tYaw=0.5', half: 'S.pinMouth=0.35', open: 'S.pinMouth=1',

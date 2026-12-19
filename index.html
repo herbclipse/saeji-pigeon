@@ -16,6 +16,8 @@
   button.on { background: #8f8aa3; color: #fff; }
   #meter { flex-basis: 100%; height: 8px; border: 2px solid #2b2b33; border-radius: 6px; overflow: hidden; }
   #meter i { display: block; height: 100%; width: 0; background: #e2606a; }
+  a.btn { font: inherit; border: 2px solid #2b2b33; background: #ffe9a8; border-radius: 8px; padding: 4px 10px; color: inherit; text-decoration: none; }
+  #guide { flex-basis: 100%; font-size: 12px; } #guide summary { cursor: pointer; font-weight: 700; } #guide ol { margin: 6px 0; padding-left: 18px; } #guide p { margin: 4px 0; color: #555; }
   #hint { flex-basis: 100%; font-size: 12px; color: #555; }
 </style>
 </head>
@@ -29,7 +31,17 @@
   <button id="bHop">폴짝</button>
   <select id="selBg"><option value="">배경: 기본</option><option value="chroma">크로마 그린</option><option value="obs">투명 (OBS)</option></select>
   <div id="meter"><i></i></div>
-  <div id="hint">마우스 = 시선·고개 / 1 기본 · 2 웃음 · W 날개 · Space 폴짝 · H UI 숨김<br>OBS: 주소 뒤에 <b>?obs=1&amp;mic=1</b></div>
+  <a href="./saeji_pigeon_kit.zip" download id="dlBtn" class="btn">⬇ 키트 받기 (ZIP)</a>
+  <details id="guide"><summary>OBS에서 쓰는 법</summary>
+    <ol>
+      <li>ZIP을 풀고 폴더째 원하는 곳에 둔다.</li>
+      <li>OBS: 소스 추가 → 브라우저 → <b>로컬 파일</b> 체크 → 폴더의 <b>obs.html</b> 선택. 너비 1024, 높이 1024.</li>
+      <li>배경은 투명, 조작창은 숨김, 마이크는 자동으로 켜진다.</li>
+      <li>소스 우클릭 → <b>상호작용</b> 창에서 키(2 웃음, W 날개, Space 폴짝)를 쓴다.</li>
+    </ol>
+    <p>입이 안 움직이면 OBS 브라우저 소스가 마이크 권한을 못 받은 것이다. 그때는 index.html을 크롬에서 열어 배경을 크로마 그린으로 두고 OBS <b>창 캡처</b> + 크로마 키로 잡는다.</p>
+  </details>
+  <div id="hint">마우스 = 시선·고개 / 1 기본 · 2 웃음 · W 날개 · Space 폴짝 · H UI 숨김<br>OBS 주소로 쓸 때: 뒤에 <b>?obs=1&amp;mic=1</b></div>
 </div>
 <script src="rig/rig.js"></script>
 <script>
