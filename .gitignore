@@ -1,0 +1,10 @@
+src/out/*.log
+src/*.log
+test/shots/
+test/eyes.png
+test/zoom.png
+test/pupil_overlay.png
+layers/
+__pycache__/
+rest_cmp.png
+sheet.png

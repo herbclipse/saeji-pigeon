@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>새지 비둘기 리그</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; height: 100%; background: #f3efe6; font: 14px/1.4 -apple-system, "Apple SD Gothic Neo", sans-serif; color: #2b2b33; overflow: hidden; }
+  body.obs { background: transparent; }
+  body.chroma { background: #00ff00; }
+  #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+  canvas { height: min(100vh, 100vw); width: min(100vh, 100vw); }
+  #ui { position: absolute; left: 12px; top: 12px; display: flex; flex-wrap: wrap; gap: 6px; max-width: 360px; background: #ffffffd9; border: 2px solid #2b2b33; border-radius: 12px; padding: 10px; }
+  body.obs #ui { display: none; }
+  button, select { font: inherit; border: 2px solid #2b2b33; background: #fff; border-radius: 8px; padding: 4px 10px; cursor: pointer; }
+  button.on { background: #8f8aa3; color: #fff; }
+  #meter { flex-basis: 100%; height: 8px; border: 2px solid #2b2b33; border-radius: 6px; overflow: hidden; }
+  #meter i { display: block; height: 100%; width: 0; background: #e2606a; }
+  #hint { flex-basis: 100%; font-size: 12px; color: #555; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="cv" width="1024" height="1024"></canvas></div>
+<div id="ui">
+  <button id="bMic">🎤 마이크</button>
+  <select id="selMic" title="마이크 장치"></select>
+  <button id="bHappy">^^ 웃음</button>
+  <button id="bWave">날개 흔들기</button>
+  <button id="bHop">폴짝</button>
+  <select id="selBg"><option value="">배경: 기본</option><option value="chroma">크로마 그린</option><option value="obs">투명 (OBS)</option></select>
+  <div id="meter"><i></i></div>
+  <div id="hint">마우스 = 시선·고개 / 1 기본 · 2 웃음 · W 날개 · Space 폴짝 · H UI 숨김<br>OBS: 주소 뒤에 <b>?obs=1&amp;mic=1</b></div>
+</div>
+<script src="rig/rig.js"></script>
+<script>
+"use strict";
+const R = window.RIG, cv = document.getElementById("cv"), ctx = cv.getContext("2d");
+const q = new URLSearchParams(location.search);
+const NAMES = ["legs","wing_back","body","wing_front","tuft","head","blush","eyes_white","eye_fill","eye_line","pupils","eyes_closed","eyes_happy","beak","mouth_closed","mouth_half","mouth_open"];
+const IMG = {};
+const sheet = () => { const c = document.createElement("canvas"); c.width = c.height = 1024; return c; };
+const headCv = sheet(), hctx = headCv.getContext("2d"), eyeCv = sheet(), ectx = eyeCv.getContext("2d"), pupCv = sheet(), pctx = pupCv.getContext("2d");
+
+// ---- pivots (canvas px, from the drawn parts) ----
+const NECK = { x: 510, y: 585 };                       // head rolls about here
+const FEET = { x: 512, y: 846 };                       // body squashes about here
+const WING_F = { x: R.wing_front.x + 34, y: R.wing_front.y + 62 };                    // shoulder end (image-left) of the pointing wing
+const WING_B = { x: R.wing_back.x + 30, y: R.wing_back.y + 22 };                       // top of the hanging wing
+const TUFT = { x: R.tuft.x + R.tuft.w * 0.5, y: R.tuft.y + R.tuft.h - 14 };            // crest root, hidden behind the head
+
+// ---- state ----
+const S = { tYaw: 0, tPitch: 0, tRoll: 0, mouth: 0, level: 0, happy: false, wave: 0, hopT: -1, blinkT: -1, nextBlink: 1.5, lastMouse: -99, micOn: false };
+window.S = S;
+class Spring { constructor(k, d) { this.k = k; this.d = d; this.pos = 0; this.vel = 0; }
+  step(target, dt) { const a = (target - this.pos) * this.k - this.vel * this.d; this.vel += a * dt; this.pos += this.vel * dt; return this.pos; } }
+const sp = { yaw: new Spring(90, 14), pitch: new Spring(90, 14), roll: new Spring(70, 11), tuft: new Spring(60, 5), wingF: new Spring(120, 9), wingB: new Spring(80, 7), squash: new Spring(160, 10) };
+window.sp = sp;
+
+function put(c, name, dx = 0, dy = 0) { const m = R[name]; c.drawImage(IMG[name], m.x + dx, m.y + dy); }
+function putRot(c, name, piv, ang, dx = 0, dy = 0) {
+  c.save(); c.translate(piv.x + dx, piv.y + dy); c.rotate(ang); c.translate(-piv.x, -piv.y); put(c, name); c.restore();
+}
+
+function drawEyes(yaw, pitch, blink, happy) {
+  // returns nothing; draws both eyes onto the head sheet at their parallax offsets
+  const hh = 190;                                       // eye row -> chin, scale for depth offsets
+  for (const side of ["L", "R"]) {
+    const e = R["eye" + side];
+    const near = (side === "L") === (yaw < 0);           // head turns toward image-left when yaw < 0
+    const k = near ? 0.19 : 0.13, wsc = 1 + (near ? 0.07 : -0.14) * Math.abs(yaw);
+    const dx = yaw * hh * k, dy = pitch * 13;
+    const x0 = side === "L" ? R.eyes_white.x - 6 : 512, x1 = side === "L" ? 512 : R.eyes_white.x + R.eyes_white.w + 16;
+    const y0 = R.eyes_white.y - 8, y1 = R.eyes_white.y + R.eyes_white.h + 8;
+    let src = eyeCv, sy = 1;
+    ectx.clearRect(x0, y0, x1 - x0, y1 - y0);
+    ectx.save(); ectx.beginPath(); ectx.rect(x0, y0, x1 - x0, y1 - y0); ectx.clip();
+    if (happy || blink > 0.75) {
+      put(ectx, happy ? "eyes_happy" : "eyes_closed");
+    } else {
+      // pupil clipped to the white of the eyeball, then the outline and lashes on top
+      pctx.clearRect(x0, y0, x1 - x0, y1 - y0);
+      pctx.save(); pctx.beginPath(); pctx.rect(x0, y0, x1 - x0, y1 - y0); pctx.clip();
+      put(pctx, "eye_fill");
+      pctx.globalCompositeOperation = "source-atop";
+      pctx.translate(e.pcx + e.pdx + yaw * 6, e.pcy + e.pdy + pitch * 4); pctx.scale(e.psc, e.psc); pctx.translate(-e.pcx, -e.pcy);
+      put(pctx, "pupils");
+      pctx.restore();
+      put(ectx, "eyes_white");                                                   // opaque eyeball + outline + lashes
+      ectx.drawImage(pupCv, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+      put(ectx, "eye_line");
+      sy = 1 - 0.8 * blink;
+    }
+    ectx.restore();
+    hctx.save();
+    hctx.translate(e.cx + dx, e.cy + dy); hctx.scale(wsc, sy); hctx.translate(-e.cx, -e.cy);
+    hctx.drawImage(src, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
+    hctx.restore();
+  }
+}
+
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+  updateMic();
+
+  // idle wander when the mouse has been still
+  if (t - S.lastMouse > 2.5 && !S.pin) {
+    S.tYaw = Math.sin(t * 0.43) * 0.45 + Math.sin(t * 1.1) * 0.15;
+    S.tPitch = Math.sin(t * 0.31 + 1) * 0.25;
+    S.tRoll = Math.sin(t * 0.37 + 2) * 0.35;
+  }
+  const talk = S.mouth;
+  const yaw = sp.yaw.step(S.tYaw, dt), pitch = sp.pitch.step(S.tPitch + talk * 0.12 * Math.sin(t * 13), dt);
+  const roll = sp.roll.step(S.tRoll, dt) * 0.11;                                  // rad
+  const tuft = sp.tuft.step(-sp.yaw.vel * 0.05 - roll * 0.6, dt);
+  const breathe = Math.sin(t * 2.1) * 0.5 + 0.5;
+  const squash = sp.squash.step(talk * 0.035, dt);
+
+  // hop
+  let hop = 0, land = 0;
+  if (S.pinHop != null) hop = S.pinHop; else if (S.hopT >= 0) { S.hopT += dt; const u = S.hopT / 0.42; if (u >= 1) { S.hopT = -1; sp.squash.vel -= 1.4; } else hop = -70 * 4 * u * (1 - u); }
+
+  // blink
+  let blink = 0;
+  if (S.blinkT < 0 && t > S.nextBlink) S.blinkT = 0;
+  if (S.blinkT >= 0) { S.blinkT += dt; const u = S.blinkT / 0.16; blink = u < 0.5 ? u * 2 : 2 - u * 2; if (u >= 1) { S.blinkT = -1; blink = 0; S.nextBlink = t + 2 + Math.random() * 4; } }
+
+  if (S.pinBlink != null) blink = S.pinBlink;
+  // wing targets
+  const waving = S.wave > 0; if (waving) S.wave -= dt;
+  const wf = sp.wingF.step(waving ? -0.55 + Math.sin(t * 16) * 0.28 : -talk * 0.16 - breathe * 0.02, dt);
+  const wb = sp.wingB.step((waving ? -0.25 : 0) - talk * 0.2 + breathe * 0.02 - Math.max(0, -hop) * 0.01, dt);
+
+  // ---- head sheet: unrotated, flat parts shifted by depth (one silhouette: plate + tuft move together) ----
+  hctx.clearRect(0, 0, 1024, 1024);
+  const hh = 190, px = yaw * hh * 0.07, py = pitch * 6;                           // head plate
+  putRot(hctx, "tuft", TUFT, tuft, px * 0.9, py * 0.6);
+  put(hctx, "head", px, py);
+  put(hctx, "blush", yaw * hh * 0.13, pitch * 12);
+  drawEyes(yaw, pitch, blink, S.happy);
+  const mdx = yaw * hh * 0.17, mdy = pitch > 0 ? pitch * 7 : pitch * 15;      // little room under the mouth: the chin edge is close
+  const mouth = talk > 0.55 ? "mouth_open" : talk > 0.18 ? "mouth_half" : "mouth_closed";
+  if (mouth === "mouth_closed" && S.happy) {                                      // the frown line turned over = smile
+    const m = R.mouth_closed, cy = m.y + m.h / 2;
+    hctx.save(); hctx.translate(mdx, cy + mdy); hctx.scale(1, -1); hctx.translate(0, -cy); put(hctx, "mouth_closed"); hctx.restore();
+  } else if (mouth === "mouth_open") {                                          // keep the open mouth inside the head outline
+    const m = R.mouth_open, cx = m.x + m.w / 2, k = pitch > 0 ? 0.8 - pitch * 0.12 : 0.8;
+    hctx.save(); hctx.translate(cx + mdx, m.y + mdy); hctx.scale(k, k); hctx.translate(-cx, -m.y); put(hctx, mouth); hctx.restore();
+  } else put(hctx, mouth, mdx, mdy);
+  put(hctx, "beak", yaw * hh * 0.21, (pitch > 0 ? pitch * 9 : pitch * 17) - talk * 3);
+
+  // ---- compose ----
+  ctx.clearRect(0, 0, 1024, 1024);
+  ctx.save();
+  if (q.get("flip") === "1") { ctx.translate(1024, 0); ctx.scale(-1, 1); }
+  put(ctx, "legs", 0, hop * 0.85);
+  ctx.save();
+  ctx.translate(FEET.x + yaw * 3, FEET.y + hop);
+  ctx.rotate(roll * 0.18);
+  ctx.scale(1 + squash + breathe * 0.006, 1 - squash - breathe * 0.006 + Math.max(0, -hop) * 0.0006);
+  ctx.translate(-FEET.x, -FEET.y);
+  putRot(ctx, "wing_back", WING_B, wb);
+  put(ctx, "body");
+  putRot(ctx, "wing_front", WING_F, wf);
+  // head: one drawImage of the sheet, rolled about the neck
+  ctx.translate(NECK.x, NECK.y); ctx.rotate(roll); ctx.translate(-NECK.x, -NECK.y);
+  ctx.drawImage(headCv, 0, pitch * 3 - breathe * 2);
+  ctx.restore();
+  ctx.restore();
+}
+
+// ---- input ----
+addEventListener("mousemove", (e) => {
+  const r = cv.getBoundingClientRect();
+  const nx = ((e.clientX - r.left) / r.width - 0.5) * 2, ny = ((e.clientY - r.top) / r.height - 0.42) * 2;
+  S.tYaw = Math.max(-1, Math.min(1, nx * (q.get("flip") === "1" ? -1 : 1))); S.tPitch = Math.max(-1, Math.min(1, ny)); S.tRoll = S.tYaw * 0.5;
+  S.lastMouse = performance.now() / 1000;
+});
+const setHappy = (v) => { S.happy = v; document.getElementById("bHappy").classList.toggle("on", v); };
+const wave = () => { S.wave = 1.4; };
+const hopNow = () => { if (S.hopT < 0) S.hopT = 0; };
+addEventListener("keydown", (e) => {
+  if (e.key === "1") setHappy(false); else if (e.key === "2") setHappy(true);
+  else if (e.key === "w" || e.key === "W") wave(); else if (e.key === " ") { hopNow(); e.preventDefault(); }
+  else if (e.key === "h" || e.key === "H") document.body.classList.toggle("obs");
+});
+document.getElementById("bHappy").onclick = () => setHappy(!S.happy);
+document.getElementById("bWave").onclick = wave;
+document.getElementById("bHop").onclick = hopNow;
+const selBg = document.getElementById("selBg");
+selBg.onchange = () => { document.body.classList.remove("chroma", "obs"); if (selBg.value) document.body.classList.add(selBg.value); };
+
+// ---- mic: loudness -> mouth; a loud burst waves the wing ----
+let analyser = null, buf = null, micStream = null, actx = null, loudT = 0;
+async function listMics() {
+  const sel = document.getElementById("selMic"), cur = sel.value;
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+  sel.innerHTML = devs.map((d, i) => `<option value="${d.deviceId}">${d.label || "마이크 " + (i + 1)}</option>`).join("");
+  if (cur) sel.value = cur;
+}
+async function startMic() {
+  try {
+    stopMic();
+    const id = document.getElementById("selMic").value;
+    micStream = await navigator.mediaDevices.getUserMedia({ audio: id ? { deviceId: { exact: id } } : true });
+    actx = new AudioContext(); analyser = actx.createAnalyser(); analyser.fftSize = 1024; buf = new Float32Array(analyser.fftSize);
+    actx.createMediaStreamSource(micStream).connect(analyser);
+    S.micOn = true; document.getElementById("bMic").classList.add("on"); listMics();
+  } catch (err) { console.warn("mic", err.message); S.micOn = false; document.getElementById("bMic").classList.remove("on"); }
+}
+function stopMic() {
+  if (micStream) micStream.getTracks().forEach((tr) => tr.stop()); if (actx) actx.close();
+  micStream = actx = analyser = null; S.micOn = false; document.getElementById("bMic").classList.remove("on");
+}
+const SENS = parseFloat(q.get("sens") || "9"), GATE = parseFloat(q.get("gate") || "0.012");
+function updateMic() {
+  if (S.pinMouth != null) { S.mouth = S.pinMouth; return; }
+  let lvl = 0;
+  if (analyser) {
+    analyser.getFloatTimeDomainData(buf);
+    let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i];
+    const rms = Math.sqrt(s / buf.length); lvl = Math.max(0, Math.min(1, (rms - GATE) * SENS));
+  }
+  S.level = lvl;
+  S.mouth += (lvl - S.mouth) * (lvl > S.mouth ? 0.55 : 0.22);                     // fast open, slower close
+  document.querySelector("#meter i").style.width = (S.level * 100).toFixed(0) + "%";
+  if (lvl > 0.85) { loudT += 1; if (loudT > 12 && S.wave <= 0) { wave(); loudT = 0; } } else loudT = Math.max(0, loudT - 1);
+}
+document.getElementById("bMic").onclick = () => (S.micOn ? stopMic() : startMic());
+document.getElementById("selMic").onchange = () => S.micOn && startMic();
+
+// ---- boot ----
+if (q.get("obs") === "1") document.body.classList.add("obs");
+if (q.get("bg") === "chroma") document.body.classList.add("chroma");
+Promise.all(NAMES.map((n) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(); i.onerror = () => no(new Error("layer " + n)); i.src = "rig/" + n + ".png"; IMG[n] = i; })))
+  .then(() => { window.READY = true; requestAnimationFrame(frame); if (q.get("mic") === "1") startMic(); });
+</script>
+</body>
+</html>
