@@ -8,3 +8,7 @@ layers/
 __pycache__/
 rest_cmp.png
 sheet.png
+src/coach/*.log
+test/vs_coach.png
+test/face6.png
+test/coach.png

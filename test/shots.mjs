@@ -23,7 +23,7 @@ await send('Emulation.setDeviceMetricsOverride', { width: 1024, height: 1024, de
 await send('Page.navigate', { url: `file://${root}/index.html?obs=1&bg=chroma` + (process.argv[2] || '') }); await sleep(1500);
 console.log('READY', await ev('window.READY===true'));
 if ((process.argv[2] || '').includes('mic=1')) { let mx = 0, mo = 0; for (let i = 0; i < 30; i++) { await sleep(100); mx = Math.max(mx, await ev('S.level')); mo = Math.max(mo, await ev('S.mouth')); } console.log('MIC on', await ev('S.micOn'), 'max level', mx, 'max mouth', mo); }
-const P = { rest: '', yawL: 'S.tYaw=-1', yawR: 'S.tYaw=1', combo: 'S.tYaw=0.8;S.tPitch=1;S.tRoll=1', downTalk: 'S.tPitch=1;S.pinMouth=1;S.tYaw=-1', up: 'S.tPitch=-1;S.tRoll=-1;S.tYaw=-0.6', half: 'S.pinMouth=0.35', open: 'S.pinMouth=1',
+const P = { rest: '', yawL: 'S.tYaw=-1', yawR: 'S.tYaw=1', combo: 'S.tYaw=0.8;S.tPitch=1;S.tRoll=1', downTalk: 'S.tPitch=1;S.pinMouth=1;S.tYaw=-1', up: 'S.tPitch=-1;S.tRoll=-1;S.tYaw=-0.6', down: 'S.tPitch=1', halfL: 'S.tYaw=-0.5', halfR: 'S.tYaw=0.5', half: 'S.pinMouth=0.35', open: 'S.pinMouth=1',
   blinkMid: 'S.pinBlink=0.5', blink: 'S.pinBlink=1', happy: 'S.happy=true', happyTalk: 'S.happy=true;S.pinMouth=1;S.tYaw=0.7', hop: 'S.pinHop=-60', wave: 'WAVE' };
 for (const [n, code] of Object.entries(P)) {
   await ev('S.pin=true;S.tYaw=S.tPitch=S.tRoll=0;S.pinMouth=0;S.pinBlink=0;S.pinHop=null;S.happy=false;S.wave=0;S.nextBlink=1e9;');

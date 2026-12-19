@@ -49,7 +49,7 @@ const WING_B = { x: R.wing_back.x + 30, y: R.wing_back.y + 22 };                
 const TUFT = { x: R.tuft.x + R.tuft.w * 0.5, y: R.tuft.y + R.tuft.h - 14 };            // crest root, hidden behind the head
 
 // ---- state ----
-const S = { tYaw: 0, tPitch: 0, tRoll: 0, mouth: 0, level: 0, happy: false, wave: 0, hopT: -1, blinkT: -1, nextBlink: 1.5, lastMouse: -99, micOn: false };
+const S = { tYaw: 0, tPitch: 0, tRoll: 0, mouth: 0, level: 0, happy: false, wave: 0, gazeX: 0, gazeY: 0, hopT: -1, blinkT: -1, nextBlink: 1.5, lastMouse: -99, micOn: false };
 window.S = S;
 class Spring { constructor(k, d) { this.k = k; this.d = d; this.pos = 0; this.vel = 0; }
   step(target, dt) { const a = (target - this.pos) * this.k - this.vel * this.d; this.vel += a * dt; this.pos += this.vel * dt; return this.pos; } }
@@ -61,42 +61,53 @@ function putRot(c, name, piv, ang, dx = 0, dy = 0) {
   c.save(); c.translate(piv.x + dx, piv.y + dy); c.rotate(ang); c.translate(-piv.x, -piv.y); put(c, name); c.restore();
 }
 
-function drawEyes(yaw, pitch, blink, happy) {
-  // returns nothing; draws both eyes onto the head sheet at their parallax offsets
-  const hh = 190;                                       // eye row -> chin, scale for depth offsets
+// ---- head = a ball. Flat features ride on its surface: a turn slides the whole face toward that side, the eye nearing the
+//      edge gets narrower, and both pupils look the same way. Fitted to drawn turned views (src/coach). ----
+const BALL = { cx: 506, cy: 430, R: 222, yawMax: 0.40, upMax: 0.20, downMax: 0.13 };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function onBall(x, y, th, ph, depth = 1) {
+  const u = clamp((x - BALL.cx) / BALL.R, -0.98, 0.98), v = clamp((y - BALL.cy) / BALL.R, -0.98, 0.98);
+  const a = Math.asin(u), b = Math.asin(v);
+  return { x: BALL.cx + BALL.R * depth * Math.sin(a + th) - (depth - 1) * BALL.R * u, y: BALL.cy + BALL.R * depth * Math.sin(b + ph) - (depth - 1) * BALL.R * v,
+           sx: clamp(Math.cos(a + th) / Math.cos(a), 0.45, 1.06), sy: clamp(Math.cos(b + ph) / Math.cos(b), 0.6, 1.04) };
+}
+// draw the part of a sheet/image inside box [x0,x1]x[y0,y1] as one feature centred at (cx,cy), moved over the ball
+function feature(src, srcIsLayer, box, cx, cy, th, ph, depth, extraSy = 1, maxBottom = 1e9) {
+  const p = onBall(cx, cy, th, ph, depth);
+  let py = p.y; const bottom = py + (box.y1 - cy) * p.sy * extraSy; if (bottom > maxBottom) py -= bottom - maxBottom;
+  hctx.save(); hctx.translate(p.x, py); hctx.scale(p.sx, p.sy * extraSy); hctx.translate(-cx, -cy);
+  hctx.beginPath(); hctx.rect(box.x0, box.y0, box.x1 - box.x0, box.y1 - box.y0); hctx.clip();
+  if (srcIsLayer) put(hctx, src); else hctx.drawImage(src, 0, 0);
+  hctx.restore();
+}
+function drawEyes(th, ph, gx, gy, blink, happy) {
   for (const side of ["L", "R"]) {
-    const e = R["eye" + side];
-    const near = (side === "L") === (yaw < 0);           // head turns toward image-left when yaw < 0
-    const k = near ? 0.19 : 0.13, wsc = 1 + (near ? 0.07 : -0.14) * Math.abs(yaw);
-    const dx = yaw * hh * k, dy = pitch * 13;
-    const x0 = side === "L" ? R.eyes_white.x - 6 : 512, x1 = side === "L" ? 512 : R.eyes_white.x + R.eyes_white.w + 16;
-    const y0 = R.eyes_white.y - 8, y1 = R.eyes_white.y + R.eyes_white.h + 8;
-    let src = eyeCv, sy = 1;
+    const e = R["eye" + side], sgn = side === "L" ? 1 : -1;
+    const x0 = side === "L" ? R.eyes_white.x - 8 : 512, x1 = side === "L" ? 512 : R.eyes_white.x + R.eyes_white.w + 18;
+    const y0 = R.eyes_white.y - 10, y1 = R.eyes_white.y + R.eyes_white.h + 10;
     ectx.clearRect(x0, y0, x1 - x0, y1 - y0);
     ectx.save(); ectx.beginPath(); ectx.rect(x0, y0, x1 - x0, y1 - y0); ectx.clip();
-    if (happy || blink > 0.75) {
-      put(ectx, happy ? "eyes_happy" : "eyes_closed");
-    } else {
-      // pupil clipped to the white of the eyeball, then the outline and lashes on top
+    let sy = 1;
+    if (happy || blink > 0.75) put(ectx, happy ? "eyes_happy" : "eyes_closed");
+    else {
+      // pupil clipped to the white of the eyeball; both pupils get the SAME gaze offset
       pctx.clearRect(x0, y0, x1 - x0, y1 - y0);
       pctx.save(); pctx.beginPath(); pctx.rect(x0, y0, x1 - x0, y1 - y0); pctx.clip();
       put(pctx, "eye_fill");
       pctx.globalCompositeOperation = "source-atop";
-      pctx.translate(e.pcx + e.pdx + yaw * 6, e.pcy + e.pdy + pitch * 4); pctx.scale(e.psc, e.psc); pctx.translate(-e.pcx, -e.pcy);
+      pctx.translate(e.pcx - sgn * PUP.out + gx, e.pcy + gy); pctx.scale(PUP.scale, PUP.scale); pctx.translate(-e.pcx, -e.pcy);
       put(pctx, "pupils");
       pctx.restore();
-      put(ectx, "eyes_white");                                                   // opaque eyeball + outline + lashes
+      put(ectx, "eyes_white");
       ectx.drawImage(pupCv, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
       put(ectx, "eye_line");
       sy = 1 - 0.8 * blink;
     }
     ectx.restore();
-    hctx.save();
-    hctx.translate(e.cx + dx, e.cy + dy); hctx.scale(wsc, sy); hctx.translate(-e.cx, -e.cy);
-    hctx.drawImage(src, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0);
-    hctx.restore();
+    feature(eyeCv, false, { x0, y0, x1, y1 }, e.cx, e.cy, th, ph, 1, sy);
   }
 }
+const PUP = { scale: 1.0, out: 3 };                    // rest: big pupils, a little less inward than the redraw (between the two channel artworks)
 
 let last = performance.now();
 function frame(now) {
@@ -112,7 +123,7 @@ function frame(now) {
   }
   const talk = S.mouth;
   const yaw = sp.yaw.step(S.tYaw, dt), pitch = sp.pitch.step(S.tPitch + talk * 0.12 * Math.sin(t * 13), dt);
-  const roll = sp.roll.step(S.tRoll, dt) * 0.11;                                  // rad
+  const roll = sp.roll.step(S.tRoll, dt) * 0.09;                                  // rad
   const tuft = sp.tuft.step(-sp.yaw.vel * 0.05 - roll * 0.6, dt);
   const breathe = Math.sin(t * 2.1) * 0.5 + 0.5;
   const squash = sp.squash.step(talk * 0.035, dt);
@@ -132,23 +143,23 @@ function frame(now) {
   const wf = sp.wingF.step(waving ? -0.55 + Math.sin(t * 16) * 0.28 : -talk * 0.16 - breathe * 0.02, dt);
   const wb = sp.wingB.step((waving ? -0.25 : 0) - talk * 0.2 + breathe * 0.02 - Math.max(0, -hop) * 0.01, dt);
 
-  // ---- head sheet: unrotated, flat parts shifted by depth (one silhouette: plate + tuft move together) ----
+  // ---- head sheet (unrotated): fixed ball silhouette, face slides over it ----
   hctx.clearRect(0, 0, 1024, 1024);
-  const hh = 190, px = yaw * hh * 0.07, py = pitch * 6;                           // head plate
-  putRot(hctx, "tuft", TUFT, tuft, px * 0.9, py * 0.6);
-  put(hctx, "head", px, py);
-  put(hctx, "blush", yaw * hh * 0.13, pitch * 12);
-  drawEyes(yaw, pitch, blink, S.happy);
-  const mdx = yaw * hh * 0.17, mdy = pitch > 0 ? pitch * 7 : pitch * 15;      // little room under the mouth: the chin edge is close
+  const th = yaw * BALL.yawMax, ph = pitch > 0 ? pitch * BALL.downMax : pitch * BALL.upMax;
+  const hx = yaw * 7, hy = pitch * 4;                                             // the whole head shifts a little on the body
+  const top = onBall(TUFT.x, BALL.cy - BALL.R * 0.86, th, ph);                    // crest root near the top of the ball: moves much less than the face
+  putRot(hctx, "tuft", TUFT, tuft, (top.x - TUFT.x) * 0.12, (top.y - (BALL.cy - BALL.R * 0.86)) * 0.4);
+  put(hctx, "head");
+  const bl = R.blush, be = R.beak;
+  feature("blush", true, { x0: bl.x, y0: bl.y, x1: 512, y1: bl.y + bl.h }, bl.x + 28, bl.y + bl.h / 2, th, ph, 1);
+  feature("blush", true, { x0: 512, y0: bl.y, x1: bl.x + bl.w, y1: bl.y + bl.h }, bl.x + bl.w - 40, bl.y + bl.h / 2, th, ph, 1);
+  drawEyes(th, ph, yaw * 10 + S.gazeX, pitch * 5 + S.gazeY, blink, S.happy);
   const mouth = talk > 0.55 ? "mouth_open" : talk > 0.18 ? "mouth_half" : "mouth_closed";
-  if (mouth === "mouth_closed" && S.happy) {                                      // the frown line turned over = smile
-    const m = R.mouth_closed, cy = m.y + m.h / 2;
-    hctx.save(); hctx.translate(mdx, cy + mdy); hctx.scale(1, -1); hctx.translate(0, -cy); put(hctx, "mouth_closed"); hctx.restore();
-  } else if (mouth === "mouth_open") {                                          // keep the open mouth inside the head outline
-    const m = R.mouth_open, cx = m.x + m.w / 2, k = pitch > 0 ? 0.8 - pitch * 0.12 : 0.8;
-    hctx.save(); hctx.translate(cx + mdx, m.y + mdy); hctx.scale(k, k); hctx.translate(-cx, -m.y); put(hctx, mouth); hctx.restore();
-  } else put(hctx, mouth, mdx, mdy);
-  put(hctx, "beak", yaw * hh * 0.21, (pitch > 0 ? pitch * 9 : pitch * 17) - talk * 3);
+  const m = R[mouth], mcx = m.x + m.w / 2, flip = mouth === "mouth_closed" && S.happy;      // the frown line turned over = smile
+  const mbox = { x0: m.x, y0: m.y, x1: m.x + m.w, y1: m.y + m.h };
+  if (flip) feature(mouth, true, mbox, mcx, m.y + m.h / 2, th, ph, 1, -1);
+  else feature(mouth, true, mbox, mcx, m.y, th, ph, 1, mouth === "mouth_open" ? 0.8 : 1, 594);
+  feature("beak", true, { x0: be.x, y0: be.y, x1: be.x + be.w, y1: be.y + be.h }, be.x + be.w / 2, be.y + be.h / 2 - talk * 3, th, ph, 1.16);
 
   // ---- compose ----
   ctx.clearRect(0, 0, 1024, 1024);
@@ -156,7 +167,7 @@ function frame(now) {
   if (q.get("flip") === "1") { ctx.translate(1024, 0); ctx.scale(-1, 1); }
   put(ctx, "legs", 0, hop * 0.85);
   ctx.save();
-  ctx.translate(FEET.x + yaw * 3, FEET.y + hop);
+  ctx.translate(FEET.x + yaw * 2, FEET.y + hop);
   ctx.rotate(roll * 0.18);
   ctx.scale(1 + squash + breathe * 0.006, 1 - squash - breathe * 0.006 + Math.max(0, -hop) * 0.0006);
   ctx.translate(-FEET.x, -FEET.y);
@@ -165,7 +176,7 @@ function frame(now) {
   putRot(ctx, "wing_front", WING_F, wf);
   // head: one drawImage of the sheet, rolled about the neck
   ctx.translate(NECK.x, NECK.y); ctx.rotate(roll); ctx.translate(-NECK.x, -NECK.y);
-  ctx.drawImage(headCv, 0, pitch * 3 - breathe * 2);
+  ctx.drawImage(headCv, hx, hy - breathe * 2);
   ctx.restore();
   ctx.restore();
 }
